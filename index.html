@@ -155,6 +155,7 @@
   .modal {
     background: white; border-radius: 18px; padding: 32px; width: 460px; max-width: 95vw;
     box-shadow: 0 20px 60px rgba(0,0,0,.25);
+    max-height: 90vh; overflow-y: auto;
   }
   .modal h3 { font-family: 'Fraunces', serif; font-size: 1.2rem; margin-bottom: 20px; }
   .form-field { margin-bottom: 16px; }
@@ -183,9 +184,13 @@
   .delegado-row:last-child { border-bottom: none; }
 
   @media (max-width: 768px) {
-    .sidebar { display: none; }
+    .main-layout { flex-direction: column; }
+    .sidebar { width:100%;height:auto;position:static;display:flex;flex-direction:row;overflow-x:auto;padding:8px 0; }
+    .nav-item { flex-shrink:0;padding:10px 14px; }
+    .nav-divider { display:none; }
     .stats-grid { grid-template-columns: 1fr 1fr; }
-    .content { padding: 16px; }
+    .content { padding: 16px; min-width:0; }
+    .table-card { overflow-x:auto; }
   }
 </style>
 </head>
@@ -247,6 +252,7 @@
       <div class="nav-item" data-page="gastos" onclick="navTo('gastos',this)"><span class="icon">🧾</span> Gastos</div>
       <div class="nav-item" data-page="ingresos" onclick="navTo('ingresos',this)"><span class="icon">🎪</span> Ingresos extras</div>
       <div class="nav-item" data-page="graduacion" onclick="navTo('graduacion',this)"><span class="icon">🎓</span> Graduación</div>
+      <div class="nav-item" data-page="talonarios" onclick="navTo('talonarios',this)"><span class="icon">🎟️</span> Talonarios 2026</div>
       <div class="nav-item" data-page="alumnos" onclick="navTo('alumnos',this)"><span class="icon">👥</span> Alumnos</div>
       <div class="nav-item" data-page="pendientes" onclick="navTo('pendientes',this)"><span class="icon">⚠️</span> Pendientes</div>
       <div class="nav-item" id="nav-reportes" data-page="reportes" onclick="navTo('reportes',this)"><span class="icon">📈</span> Reportes</div>
@@ -329,6 +335,7 @@
         </div>
       </div>
 
+      <div class="page" id="page-talonarios"><h2 class="page-title">Talonarios Kermesse diciembre 2026</h2><p class="page-sub" id="talonarios-info"></p><div id="talonarios-actions" style="margin-bottom:18px"></div><div class="table-card"><table><thead><tr><th>Familia</th><th>Talonarios asignados</th><th>Esperado</th><th>Entregas</th><th>Pendiente</th><th>Estado</th><th></th></tr></thead><tbody id="tbl-talonarios"></tbody></table></div></div>
       <!-- GASTOS -->
       <div class="page" id="page-gastos">
         <h2 class="page-title">Gastos</h2>
@@ -468,7 +475,7 @@
       <option>Donación</option><option>Actividad escolar</option><option>Otro</option>
     </select>
   </div>
-  <div class="form-field"><label>Monto ($)</label><input id="mi-monto" type="number" placeholder="0"></div>
+  <div class="form-field"><label>Fondo del ingreso</label><select id="mi-fondo"><option value="ordinario">Fondo ordinario</option><option value="alumnos">Alumnos (protegido)</option><option value="graduacion">Graduación</option><option value="talonarios">Talonarios</option></select></div><div class="form-field"><label>Monto ($)</label><input id="mi-monto" type="number" placeholder="0"></div>
   <div class="form-field"><label>Fecha</label><input id="mi-fecha" type="date"></div>
   <div class="form-field"><label>Notas (opcional)</label><input id="mi-notas" placeholder="ej: recaudado en el recreo"></div>
   <div class="modal-actions">
@@ -486,7 +493,7 @@
       <option>Transporte</option><option>Comida</option><option>Otro</option>
     </select>
   </div>
-  <div class="form-field"><label>Monto ($)</label><input id="mg-monto" type="number"></div>
+  <div class="form-field"><label>Fondo del gasto</label><select id="mg-fondo"><option value="ordinario">Fondo ordinario</option><option value="graduacion">Graduación</option><option value="talonarios">Talonarios</option></select></div><div class="form-field"><label>Monto ($)</label><input id="mg-monto" type="number"></div>
   <div class="form-field"><label>Fecha</label><input id="mg-fecha" type="date"></div>
   <div class="form-field"><label>Notas</label><input id="mg-notas"></div>
   <div class="modal-actions">
@@ -529,17 +536,10 @@
   </div>
 </div></div>
 
-<div class="modal-overlay" id="modal-saldo-inicial"><div class="modal">
-  <h3>💰 Saldo inicial</h3>
-  <p style="color:var(--gray);font-size:.85rem;margin-bottom:18px">Ingresa el saldo heredado del año anterior o el monto con que parte el fondo del curso.</p>
-  <div class="form-field"><label>Monto ($)</label><input id="msi-monto" type="number" placeholder="Ej: 50000" min="0"></div>
-  <div class="form-field"><label>Descripción (opcional)</label><input id="msi-desc" placeholder="Ej: Saldo remanente 2024"></div>
-  <div class="modal-actions">
-    <button class="btn-ghost" onclick="closeModal('modal-saldo-inicial')">Cancelar</button>
-    <button class="btn-primary" onclick="saveSaldoInicial()">Guardar</button>
-  </div>
-</div></div>
-
+<div class="modal-overlay" id="modal-conciliacion"><div class="modal"><h3>Conciliación de fondos 2026</h3><div id="conciliacion-fields"></div><div class="modal-actions"><button class="btn-ghost" onclick="closeModal('modal-conciliacion')">Cancelar</button><button class="btn-primary" onclick="applyConciliacion()">Guardar</button></div></div></div>
+<div class="modal-overlay" id="modal-talonario"><div class="modal"><h3>Asignación de talonarios</h3><div class="form-field"><label for="mt-familia">Familia</label><select id="mt-familia"></select></div><div class="form-field"><label for="mt-cantidad">Cantidad asignada (opcional)</label><input id="mt-cantidad" type="number"></div><div class="form-field"><label for="mt-esperado">Monto esperado (opcional, pesos)</label><input id="mt-esperado" type="number"></div><div class="modal-actions"><button class="btn-ghost" onclick="closeModal('modal-talonario')">Cancelar</button><button class="btn-primary" onclick="saveTalonario()">Guardar</button></div></div></div>
+<div class="modal-overlay" id="modal-talon-pago"><div class="modal"><h3>Entrega de talonarios</h3><div class="form-field"><label for="mtp-familia">Familia</label><select id="mtp-familia"></select></div><div class="form-field"><label for="mtp-monto">Monto entregado ($)</label><input id="mtp-monto" type="number"></div><div class="form-field"><label for="mtp-fecha">Fecha</label><input id="mtp-fecha" type="date"></div><div class="form-field"><label for="mtp-notas">Observaciones</label><input id="mtp-notas" type="text"></div><div class="modal-actions"><button class="btn-ghost" onclick="closeModal('modal-talon-pago')">Cancelar</button><button class="btn-primary" onclick="saveTalonPago()">Guardar</button></div></div></div>
+<script src="fondos.js"></script>
 <script>
 // ═══════════════════════════════════════════════
 //  DATA LAYER
@@ -642,6 +642,11 @@ const defaultData = {
 let firestore = null;
 let docRef = null;
 let saveTimer = null;
+let persistedBase = null;
+let savePending = false;
+let saveInFlight = false;
+let saveBlocked = false;
+let backupDone = false;
 
 async function initFirebase() {
   showLoading(true, "Conectando con la nube...");
@@ -656,11 +661,13 @@ async function initFirebase() {
         const remoto = snap.data();
         // Solo actualizar si hay datos reales (alumnos o cuotas o pagos)
         // Nunca sobreescribir con defaults
+        if (savePending || saveInFlight || saveBlocked) return;
         DB = migrateData(remoto);
+        persistedBase = stableJSON(flattenDB(DB));
       } else {
         // Documento no existe aún — crear solo con alumnos y delegados, sin sobreescribir nada
         DB = migrateData(JSON.parse(JSON.stringify(defaultData)));
-        docRef.set(flattenDB(DB)).catch(e => console.error("Error creando doc:", e));
+        persistedBase = null; // No crear ni sobrescribir datos automáticamente.
       }
       showLoading(false);
       setSyncStatus(true);
@@ -686,6 +693,9 @@ async function initFirebase() {
 // Convierte arrays a formato JSON string para evitar límites de Firestore
 function flattenDB(data) {
   return {
+    ...data,
+    contabilidad: JSON.stringify(data.contabilidad || {}),
+    talonarios: JSON.stringify(data.talonarios || []),
     delegados:      JSON.stringify(data.delegados || []),
     alumnos:        JSON.stringify(data.alumnos || []),
     cuotas:         JSON.stringify(data.cuotas || []),
@@ -703,11 +713,14 @@ function flattenDB(data) {
 function migrateData(data) {
   // Si los arrays vienen como string JSON (nuestro formato), parsearlos
   const parse = (v, def) => {
-    if (Array.isArray(v)) return v;
+    if (v && typeof v === 'object') return v;
     if (typeof v === 'string') { try { return JSON.parse(v); } catch(e) { return def; } }
     return def;
   };
-  return {
+  const migrated = {
+    ...data,
+    contabilidad: parse(data.contabilidad, {}),
+    talonarios: parse(data.talonarios, []),
     delegados:       parse(data.delegados, JSON.parse(JSON.stringify(defaultData.delegados))),
     alumnos:         parse(data.alumnos,   JSON.parse(JSON.stringify(defaultData.alumnos))),
     cuotas:          parse(data.cuotas,    []),
@@ -720,22 +733,41 @@ function migrateData(data) {
     cuotasGrad:      parse(data.cuotasGrad, []),
     planesGrad:      parse(data.planesGrad, {})
   };
+  migrated.contabilidad=contabilidadConfirmada(migrated);
+  return migrated;
 }
 
 async function saveData() {
-  if (!docRef) return;
-  // Debounce: espera 500ms para no saturar Firebase con muchas escrituras seguidas
+  if(new URLSearchParams(location.search).get('demo')==='1')return;
+  if (!docRef || !persistedBase || saveBlocked) { setSyncStatus(false); return; }
+  savePending = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    try {
-      await docRef.set(flattenDB(DB));
-      setSyncStatus(true);
-    } catch(e) {
-      console.error("Error guardando:", e);
-      setSyncStatus(false);
-    }
-  }, 500);
+  if (saveInFlight) return;
+  saveTimer = setTimeout(flushData, 500);
 }
+async function flushData() {
+  if(saveInFlight || saveBlocked || !savePending)return;
+  savePending=false;saveInFlight=true;
+  const target=flattenDB(DB),base=persistedBase;
+  const backupRef=docRef.collection('respaldos').doc();
+  try {
+    await firestore.runTransaction(async tx=>{
+      const snap=await tx.get(docRef);
+      if(!snap.exists || stableJSON(flattenDB(migrateData(snap.data())))!==base)throw Error('Otros cambios llegaron desde otro dispositivo.');
+      if(!backupDone)tx.set(backupRef,{...snap.data(),respaldoCreadoEn:new Date().toISOString(),motivo:'Antes de cambios de tesorería 2026'});
+      tx.set(docRef,target,{merge:true});
+    });
+    backupDone=true;persistedBase=stableJSON(target);setSyncStatus(true);
+  } catch(e) {
+    saveBlocked=true;setSyncStatus(false);
+    alert('No se guardaron los cambios: '+e.message+' Exporta los datos locales desde Configuración antes de recargar. El documento remoto no se reemplazó.');
+  } finally {
+    saveInFlight=false;
+    if(!saveBlocked && (savePending || stableJSON(flattenDB(DB))!==persistedBase))saveData();
+  }
+}
+window.addEventListener('beforeunload',e=>{if(savePending||saveInFlight||saveBlocked){e.preventDefault();e.returnValue='Hay cambios sin guardar';}});
+
 
 function setSyncStatus(ok) {
   const dot  = document.getElementById('sync-dot');
@@ -855,11 +887,14 @@ function renderPage(p) {
   if (p==='pendientes') renderPendientes();
   if (p==='ingresos') renderIngresos();
   if (p==='graduacion') renderGraduacion();
+  if (p==='talonarios') renderTalonarios();
   if (p==='log') renderLog();
   if (p==='reportes') renderReportes();
   if (p==='config') renderConfig();
 }
 function saveSaldoInicial() {
+  if(!isDelegate)return;
+  if(DB.contabilidad?.aplicada)return alert('La apertura está conciliada. Revísala en el resumen.');
   const monto = parseFloat(document.getElementById('msi-monto').value) || 0;
   const desc = document.getElementById('msi-desc').value.trim();
   DB.saldoInicial = monto;
@@ -875,94 +910,8 @@ function renderAll() { renderResumen(); }
 // ═══════════════════════════════════════════════
 //  RESUMEN
 // ═══════════════════════════════════════════════
-function renderResumen() {
-  const saldoInicial = Number(DB.saldoInicial || 0);
-  const totalCuotas = DB.pagos.reduce((s,p) => s + Number(p.monto), 0);
-  const totalExtras = (DB.ingresosExtras||[]).reduce((s,i) => s + Number(i.monto), 0);
-  const totalGrad   = (DB.cuotasGrad||[]).reduce((s,p) => s + Number(p.monto), 0);
-  const totalIngresos = totalCuotas + totalExtras + totalGrad;
-  const totalGastos = DB.gastos.reduce((s,g) => s + Number(g.monto), 0);
-  const saldo = saldoInicial + totalIngresos - totalGastos;
-  const alumnos = DB.alumnos.length;
+function renderResumen() { renderFondosResumen(); }
 
-  // Por recaudar: cuotas pendientes de alumnos
-  const porRecaudar = DB.cuotas.reduce((total, c) => {
-    const pagaron = DB.pagos.filter(p=>p.cuotaId===c.id).length;
-    const pendientes = Math.max(0, alumnos - pagaron);
-    return total + pendientes * Number(c.monto);
-  }, 0);
-  const balanceProyectado = saldo + porRecaudar;
-
-  // Alumnos al día
-  const alumnosAlDia = DB.alumnos.filter(a => DB.cuotas.length && DB.cuotas.every(c => DB.pagos.some(p=>p.alumnoId===a.id&&p.cuotaId===c.id))).length;
-  const alumnosPendientes = alumnos - alumnosAlDia;
-
-  document.getElementById('stats-grid').innerHTML = `
-    <div class="stat-card"><div class="label">Saldo disponible</div><div class="value ${saldo>=0?'green':'red'}">${fmt(saldo)}</div><div class="sub">${saldoInicial>0?'Incluye saldo inicial '+fmt(saldoInicial):'Ingresos menos gastos'}</div></div>
-    <div class="stat-card"><div class="label">Total recaudado</div><div class="value gold">${fmt(totalIngresos)}</div><div class="sub">Cuotas ${fmt(totalCuotas)}${totalExtras>0?' + Extras '+fmt(totalExtras):''}</div></div>
-    <div class="stat-card"><div class="label">Total gastado</div><div class="value red">${fmt(totalGastos)}</div><div class="sub">${DB.gastos.length} egreso${DB.gastos.length!==1?'s':''}</div></div>
-    <div class="stat-card"><div class="label">Alumnos al día</div><div class="value green">${alumnosAlDia}</div><div class="sub">de ${alumnos} — ${alumnosPendientes} pendiente${alumnosPendientes!==1?'s':''}</div></div>
-  `;
-
-  // Flujo proyectado + botón saldo inicial
-  const flujoHTML = `
-    <div class="table-card" style="margin-bottom:24px">
-      <div class="table-header" style="align-items:center">
-        <h3>📊 Flujo proyectado</h3>
-        ${isDelegate ? `<button class="btn-ghost" style="padding:7px 14px;font-size:.82rem" onclick="openModal('modal-saldo-inicial');document.getElementById('msi-monto').value='${saldoInicial||''}';document.getElementById('msi-desc').value='${DB.saldoInicialDesc||''}'">💰 Saldo inicial</button>` : ''}
-      </div>
-      <div style="padding:8px 0">
-        ${saldoInicial > 0 ? `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 22px;border-bottom:1px solid var(--border)">
-          <span style="font-size:.9rem;color:var(--gray)">💰 Saldo inicial <small style="font-size:.75rem">${DB.saldoInicialDesc ? '— '+DB.saldoInicialDesc : ''}</small></span>
-          <span style="font-weight:700;color:var(--navy)">${fmt(saldoInicial)}</span>
-        </div>` : ''}
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 22px;border-bottom:1px solid var(--border)">
-          <span style="font-size:.9rem">✅ Cuotas recaudadas</span>
-          <span style="font-weight:600;color:var(--green)">${fmt(totalCuotas)}</span>
-        </div>
-        ${totalExtras > 0 ? `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 22px;border-bottom:1px solid var(--border)">
-          <span style="font-size:.9rem">🎪 Ingresos extras</span>
-          <span style="font-weight:600;color:var(--green)">${fmt(totalExtras)}</span>
-        </div>` : ''}
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 22px;border-bottom:1px solid var(--border)">
-          <span style="font-size:.9rem">⏳ Por recaudar</span>
-          <span style="font-weight:600;color:var(--navy)">${fmt(porRecaudar)}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 22px;border-bottom:1px solid var(--border)">
-          <span style="font-size:.9rem">🧾 Gastos</span>
-          <span style="font-weight:600;color:var(--red)">-${fmt(totalGastos)}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 22px;background:${balanceProyectado>=0?'#eef7f2':'#fdf1f0'};border-radius:0 0 14px 14px">
-          <span style="font-weight:700;font-size:.95rem">Balance proyectado</span>
-          <span style="font-weight:800;font-size:1.1rem;color:${balanceProyectado>=0?'var(--green)':'var(--red)'}">${fmt(balanceProyectado)}</span>
-        </div>
-      </div>
-    </div>
-  `;
-  const flujoEl = document.getElementById('flujo-proyectado');
-  if (flujoEl) flujoEl.innerHTML = flujoHTML;
-
-  // últimos 10 movimientos
-  const movs = [
-    ...DB.pagos.map(p => ({ fecha: p.fecha, desc: `Pago: ${alumnoNombre(p.alumnoId)} — ${cuotaNombre(p.cuotaId)}`, tipo: 'ingreso', monto: p.monto })),
-    ...(DB.ingresosExtras||[]).map(i => ({ fecha: i.fecha, desc: `🎪 ${i.descripcion}`, tipo: 'ingreso', monto: i.monto })),
-    ...DB.gastos.map(g => ({ fecha: g.fecha, desc: g.descripcion, tipo: 'gasto', monto: g.monto }))
-  ].sort((a,b) => b.fecha.localeCompare(a.fecha)).slice(0,10);
-
-  const tbody = document.getElementById('tbl-movimientos');
-  if (!movs.length) { tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="icon">📭</div>Sin movimientos aún</div></td></tr>`; return; }
-  tbody.innerHTML = movs.map(m => `
-    <tr>
-      <td>${fmtDate(m.fecha)}</td>
-      <td>${m.desc}</td>
-      <td><span class="badge ${m.tipo==='ingreso'?'badge-green':'badge-red'}">${m.tipo==='ingreso'?'Ingreso':'Gasto'}</span></td>
-      <td style="font-weight:600;color:${m.tipo==='ingreso'?'var(--green)':'var(--red)'}">${m.tipo==='ingreso'?'+':'-'}${fmt(m.monto)}</td>
-    </tr>`).join('');
-}
-
-// ═══════════════════════════════════════════════
-//  CUOTAS
-// ═══════════════════════════════════════════════
 function renderCuotas() {
   document.getElementById('cuotas-locked').style.display = isDelegate?'none':'flex';
   const act = document.getElementById('cuotas-actions');
@@ -970,7 +919,7 @@ function renderCuotas() {
 
   const tbody = document.getElementById('tbl-cuotas');
   if (!DB.cuotas.length) { tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="icon">📋</div>No hay cuotas definidas</div></td></tr>`; return; }
-  tbody.innerHTML = DB.cuotas.map(c => {
+  tbody.innerHTML = cuotasOrdinarias().map(c => {
     const pagosC = DB.pagos.filter(p => p.cuotaId === c.id).length;
     const total = DB.alumnos.length;
     const pct = total ? Math.round(pagosC/total*100) : 0;
@@ -1071,7 +1020,7 @@ function openModalPago() {
     DB.alumnos.map(a=>`<option value="${a.id}">${a.nombre}</option>`).join('');
   const sc = document.getElementById('mp-cuota');
   sc.innerHTML = '<option value="">— Selecciona cuota —</option>' +
-    DB.cuotas.map(c=>`<option value="${c.id}">${c.nombre} (${fmt(c.monto)})</option>`).join('');
+    cuotasOrdinarias().map(c=>`<option value="${c.id}">${c.nombre} (${fmt(c.monto)})</option>`).join('');
   document.getElementById('mp-fecha').value = today();
   document.getElementById('mp-monto').value = '';
   document.getElementById('mp-notas').value = '';
@@ -1084,6 +1033,7 @@ function openModalPago() {
   openModal('modal-pago');
 }
 function savePago() {
+  if(!isDelegate)return;
   const alumnoId = parseInt(document.getElementById('mp-alumno').value);
   const cuotaId = parseInt(document.getElementById('mp-cuota').value);
   const monto = parseFloat(document.getElementById('mp-monto').value);
@@ -1091,6 +1041,7 @@ function savePago() {
   const notas = document.getElementById('mp-notas').value.trim();
   if (!alumnoId) { alert('Selecciona un alumno'); return; }
   if (!cuotaId) { alert('Selecciona una cuota'); return; }
+  if(esTalonario({cuotaId}))return alert('Registra los talonarios en su sección para controlar las 17 familias.');
   if (!monto || monto <= 0) { alert('Ingresa un monto válido'); return; }
   if (!fecha) { alert('Selecciona una fecha'); return; }
   DB.pagos.push({ id: Date.now(), alumnoId, cuotaId, monto, fecha, notas, registradoPor: currentUser });
@@ -1123,7 +1074,7 @@ function renderIngresos() {
   tbody.innerHTML = sorted.map(i => `<tr>
     <td>${fmtDate(i.fecha)}</td>
     <td><strong>${i.descripcion}</strong>${i.notas?'<br><small style="color:var(--gray)">'+i.notas+'</small>':''}</td>
-    <td><span class="badge badge-green">${i.categoria}</span></td>
+    <td><span class="badge badge-green">${i.categoria}</span><br>${esc(FONDOS[fondoMovimiento('ingreso',i)])}</td>
     <td style="color:var(--green);font-weight:600">+${fmt(i.monto)}</td>
     <td><small style="color:var(--gray)">${i.registradoPor||''}</small></td>
     <td>${isDelegate?`<button class="btn-danger" onclick="delIngresoExtra(${i.id})">🗑</button>`:''}</td>
@@ -1131,6 +1082,7 @@ function renderIngresos() {
 }
 
 function saveIngresoExtra() {
+  if(!isDelegate)return;
   const desc = document.getElementById('mi-desc').value.trim();
   const cat = document.getElementById('mi-cat').value;
   const monto = parseFloat(document.getElementById('mi-monto').value);
@@ -1139,12 +1091,14 @@ function saveIngresoExtra() {
   if (!desc) { alert('Ingresa una descripción'); return; }
   if (!monto || monto <= 0) { alert('Ingresa un monto válido'); return; }
   if (!fecha) { alert('Selecciona una fecha'); return; }
-  DB.ingresosExtras.push({ id: Date.now(), descripcion: desc, categoria: cat, monto, fecha, notas, registradoPor: currentUser });
+  DB.ingresosExtras.push({ id: uid(), descripcion: desc, categoria: cat, monto, fecha, notas, fondo:document.getElementById('mi-fondo').value, registradoPor: currentUser });
   addLog(`Registró ingreso extra: ${desc} (${fmt(monto)})`);
   saveData(); closeModal('modal-ingreso'); renderIngresos(); renderResumen();
 }
 
 function delIngresoExtra(id) {
+  if(!isDelegate)return;
+  if(movimientoConciliado('ingreso',id))return alert('Movimiento conciliado. Revisa su vinculación en el resumen antes de eliminarlo.');
   if (!confirm('¿Eliminar este ingreso?')) return;
   DB.ingresosExtras = DB.ingresosExtras.filter(x=>x.id!==id);
   addLog('Eliminó ingreso extra'); saveData(); renderIngresos(); renderResumen();
@@ -1166,24 +1120,27 @@ function renderGastos() {
   tbody.innerHTML = sorted.map(g => `<tr>
     <td>${fmtDate(g.fecha)}</td>
     <td>${g.descripcion}</td>
-    <td><span class="badge badge-gray">${g.categoria}</span></td>
+    <td><span class="badge badge-gray">${g.categoria}</span><br>${esc(FONDOS[fondoMovimiento('gasto',g)])}</td>
     <td style="color:var(--red);font-weight:600">-${fmt(g.monto)}</td>
     <td><small style="color:var(--gray)">${g.registradoPor||''}</small></td>
     <td>${isDelegate?`<button class="btn-danger" onclick="delGasto(${g.id})">🗑</button>`:''}</td>
   </tr>`).join('');
 }
 function saveGasto() {
+  if(!isDelegate)return;
   const desc = document.getElementById('mg-desc').value.trim();
   const cat = document.getElementById('mg-cat').value;
   const monto = parseFloat(document.getElementById('mg-monto').value);
   const fecha = document.getElementById('mg-fecha').value;
   const notas = document.getElementById('mg-notas').value.trim();
-  if (!desc || !monto || !fecha) { alert('Completa los campos'); return; }
-  DB.gastos.push({ id: Date.now(), descripcion: desc, categoria: cat, monto, fecha, notas, registradoPor: currentUser });
+  if (!desc || !Number.isSafeInteger(monto) || monto<=0 || !fecha) { alert('Completa los campos con pesos enteros positivos'); return; }
+  DB.gastos.push({ id: uid(), descripcion: desc, categoria: cat, monto, fecha, notas, fondo:document.getElementById('mg-fondo').value, registradoPor: currentUser });
   addLog(`Registró gasto: ${desc} (${fmt(monto)})`);
   saveData(); closeModal('modal-gasto'); renderGastos(); renderResumen();
 }
 function delGasto(id) {
+  if(!isDelegate)return;
+  if(movimientoConciliado('gasto',id))return alert('Movimiento conciliado. Revisa su vinculación en el resumen antes de eliminarlo.');
   if (!confirm('¿Eliminar este gasto?')) return;
   DB.gastos = DB.gastos.filter(x=>x.id!==id);
   addLog('Eliminó un gasto'); saveData(); renderGastos(); renderResumen();
@@ -1198,9 +1155,9 @@ function renderAlumnos() {
   const tbody = document.getElementById('tbl-alumnos');
   if (!DB.alumnos.length) { tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="icon">👥</div>No hay alumnos registrados</div></td></tr>`; return; }
   tbody.innerHTML = DB.alumnos.map((a,i) => {
-    const pagosA = DB.pagos.filter(p=>p.alumnoId===a.id).length;
-    const total = DB.cuotas.length;
-    const ok = total && pagosA >= total;
+    const pagosA = cuotasOrdinarias().filter(c=>sumMontos(DB.pagos.filter(p=>p.alumnoId===a.id&&p.cuotaId===c.id))>=Number(c.monto)).length;
+    const total = cuotasOrdinarias().length;
+    const ok = total && pendienteCurso(a)===0;
     return `<tr>
       <td style="color:var(--gray)">${i+1}</td>
       <td><strong>${a.nombre}</strong></td>
@@ -1242,16 +1199,15 @@ function renderPendientes() {
     return;
   }
   let html = '';
-  DB.cuotas.forEach(c => {
-    const pagaron = DB.pagos.filter(p=>p.cuotaId===c.id).map(p=>p.alumnoId);
-    const pendientes = DB.alumnos.filter(a=>!pagaron.includes(a.id));
+  cuotasOrdinarias().forEach(c => {
+    const pendientes = DB.alumnos.filter(a=>sumMontos(DB.pagos.filter(p=>p.cuotaId===c.id&&p.alumnoId===a.id))<Number(c.monto));
     if (!pendientes.length) return;
     html += `<div class="table-card" style="margin-bottom:18px">
       <div class="table-header">
         <h3>${c.nombre} <span class="badge badge-red" style="margin-left:8px">${pendientes.length} pendientes</span></h3>
         <small style="color:var(--gray)">Vence: ${fmtDate(c.fecha)}</small>
       </div>
-      <table><tbody>${pendientes.map(a=>`<tr><td>👤 ${a.nombre}</td><td style="color:var(--red)">${fmt(c.monto)}</td></tr>`).join('')}</tbody></table>
+      <table><tbody>${pendientes.map(a=>`<tr><td>👤 ${a.nombre}</td><td style="color:var(--red)">${fmt(Math.max(0,Number(c.monto)-sumMontos(DB.pagos.filter(p=>p.cuotaId===c.id&&p.alumnoId===a.id))))}</td></tr>`).join('')}</tbody></table>
     </div>`;
   });
   wrap.innerHTML = html || `<div class="alert alert-info">✅ ¡Sin pendientes! Todos los alumnos están al día.</div>`;
@@ -1338,7 +1294,7 @@ function importarDatos(e) {
     try {
       const data = JSON.parse(ev.target.result);
       if (!confirm('¿Importar datos? Esto reemplazará los datos actuales.')) return;
-      DB = data; saveData(); addLog('Importó datos');
+      DB = migrateData(data); saveData(); addLog('Importó datos');
       renderAll(); renderConfig(); alert('Datos importados correctamente');
     } catch { alert('Archivo inválido'); }
   };
@@ -1355,7 +1311,11 @@ function resetTodo() {
 //  UTILS
 // ═══════════════════════════════════════════════
 function fmt(n) { return '$' + Number(n).toLocaleString('es-CL'); }
-function today() { return new Date().toISOString().slice(0,10); }
+function today() {
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const value=t=>parts.find(p=>p.type===t).value;
+  return `${value('year')}-${value('month')}-${value('day')}`;
+}
 function fmtDate(s) { if (!s) return ''; const [y,m,d] = s.split('-'); return `${d}/${m}/${y}`; }
 function fmtDateTime(s) { const d = new Date(s); return d.toLocaleDateString('es-CL') + ' ' + d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}); }
 function alumnoNombre(id) { return DB.alumnos.find(a=>a.id===id)?.nombre || '(desconocido)'; }
@@ -1370,13 +1330,14 @@ document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('cli
 // ═══════════════════════════════════════════════
 function renderReportes() {
   const wrap = document.getElementById('reportes-content');
-  const totalIngresos = DB.pagos.reduce((s,p)=>s+Number(p.monto),0);
-  const totalGastos = DB.gastos.reduce((s,g)=>s+Number(g.monto),0);
-  const saldo = totalIngresos - totalGastos;
+  const fondos=getFondos();
+  const totalIngresos = sumMontos(DB.pagos)+sumMontos(DB.ingresosExtras)+sumMontos(DB.cuotasGrad);
+  const totalGastos = sumMontos(DB.gastos);
+  const saldo = fondos.total;
   const totalAlumnos = DB.alumnos.length;
 
   // Recaudación por cuota
-  const cuotasData = DB.cuotas.map(c => {
+  const cuotasData = cuotasOrdinarias().map(c => {
     const pagados = DB.pagos.filter(p=>p.cuotaId===c.id).length;
     const pendientes = totalAlumnos - pagados;
     const recaudado = DB.pagos.filter(p=>p.cuotaId===c.id).reduce((s,p)=>s+Number(p.monto),0);
@@ -1409,7 +1370,7 @@ function renderReportes() {
     <div class="stats-grid" style="margin-bottom:24px">
       <div class="stat-card"><div class="label">Recaudación total</div><div class="value gold">${fmt(totalIngresos)}</div><div class="sub">${DB.pagos.length} pagos registrados</div></div>
       <div class="stat-card"><div class="label">Total gastado</div><div class="value red">${fmt(totalGastos)}</div><div class="sub">${DB.gastos.length} gastos</div></div>
-      <div class="stat-card"><div class="label">Saldo disponible</div><div class="value ${saldo>=0?'green':'red'}">${fmt(saldo)}</div><div class="sub">${saldo>=0?'Positivo':'Déficit'}</div></div>
+      <div class="stat-card"><div class="label">Saldo disponible</div><div class="value ${saldo>=0?'green':'red'}">${fmt(saldo)}</div><div class="sub">Suma de los cuatro fondos</div></div>
       <div class="stat-card"><div class="label">% recaudado</div><div class="value">${totalIngresos && (totalIngresos+totalGastos) ? Math.round(totalIngresos/(totalIngresos+totalGastos)*100) : 0}%</div><div class="sub">del flujo total</div></div>
     </div>
 
@@ -1534,7 +1495,7 @@ function renderGraduacion() {
     const detallePagos = pagosA.length
       ? pagosA.map(p => `<div style="font-size:.72rem;color:var(--gray);display:flex;align-items:center;gap:6px;margin-top:2px">
           ${fmtDate(p.fecha)} · ${fmt(p.monto)}
-          ${isDelegate?`<span onclick="delGradPago(${p.id})" style="cursor:pointer;color:var(--red)" title="Eliminar este pago">🗑</span>`:''}
+          ${isDelegate?`<button class="btn-ghost" onclick="editGradPago(${p.id})">Editar</button><span onclick="delGradPago(${p.id})" style="cursor:pointer;color:var(--red)" title="Eliminar este pago">🗑</span>`:''}
         </div>`).join('')
       : '';
 
@@ -1582,6 +1543,10 @@ function savePlan() {
 
 // ── Modal registrar pago ──
 function openGradModal(alumnoId) {
+  if(!isDelegate)return;
+  editingGradId=null;
+  editingGradBefore=null;
+  document.querySelector('#modal-grad h3').textContent='Registrar pago de graduación';
   const sa = document.getElementById('mg2-alumno');
   sa.innerHTML = DB.alumnos.map(a=>`<option value="${a.id}" ${a.id===alumnoId?'selected':''}>${a.nombre}</option>`).join('');
   document.getElementById('mg2-fecha').value = today();
@@ -1601,42 +1566,43 @@ function updateGradModalForAlumno() {
     const info = plan==='A' ? PLAN_A : PLAN_B;
     infoBox.innerHTML = `Plan asignado: <strong>${info.label}</strong>. Monto sugerido por cuota: ${fmt(info.monto)}`;
     infoBox.style.display = 'block';
-    montoInput.value = info.monto;
+    if(!editingGradId)montoInput.value = info.monto;
     montoInput.readOnly = false;
   } else if (plan === 'C') {
     infoBox.innerHTML = `Plan asignado: <strong>Plan Libre</strong>. Ingresa el monto que pagó el apoderado.`;
     infoBox.style.display = 'block';
-    montoInput.value = '';
+    if(!editingGradId)montoInput.value = '';
     montoInput.readOnly = false;
   } else {
     infoBox.innerHTML = `⚠️ Este alumno no tiene plan asignado. Puedes registrar el pago igual, o asignarle un plan primero con el botón 🎯.`;
     infoBox.style.display = 'block';
-    montoInput.value = '';
+    if(!editingGradId)montoInput.value = '';
     montoInput.readOnly = false;
   }
 }
 
 function saveGradPago() {
-  const alumnoId = parseInt(document.getElementById('mg2-alumno').value);
-  const monto    = parseFloat(document.getElementById('mg2-monto').value);
-  const fecha    = document.getElementById('mg2-fecha').value;
-  const notas    = document.getElementById('mg2-notas').value.trim();
-  if (!alumnoId) { alert('Selecciona un alumno'); return; }
-  if (!monto || monto <= 0) { alert('Ingresa un monto válido'); return; }
-  if (!fecha) { alert('Selecciona una fecha'); return; }
-
-  const plan = getPlanAlumno(alumnoId) || '';
-  if (!DB.cuotasGrad) DB.cuotasGrad = [];
-  const nCuota = (DB.cuotasGrad.filter(p=>p.alumnoId===alumnoId).length) + 1;
-  DB.cuotasGrad.push({ id: Date.now(), alumnoId, plan, ncuota: nCuota, monto, fecha, notas, registradoPor: currentUser });
-  addLog(`Registró pago graduación: ${alumnoNombre(alumnoId)} — ${fmt(monto)}`);
-  saveData(); closeModal('modal-grad'); renderGraduacion(); renderResumen();
+  if(!isDelegate)return;
+  const alumnoId=Number(document.getElementById('mg2-alumno').value),monto=Number(document.getElementById('mg2-monto').value),fecha=document.getElementById('mg2-fecha').value,notas=document.getElementById('mg2-notas').value.trim();
+  if(!DB.alumnos.some(a=>a.id===alumnoId)||!Number.isSafeInteger(monto)||monto<=0||!fecha)return alert('Selecciona una familia, un monto entero positivo y una fecha.');
+  const p=DB.cuotasGrad.find(x=>x.id===editingGradId),plan=getPlanAlumno(alumnoId)||'';
+  if(editingGradId&&!p)return alert('El pago ya no existe. Recarga para revisar.');
+  if(p&&editingGradBefore&&stableJSON(p)!==editingGradBefore)return alert('Este pago cambió desde que abriste el formulario. Ábrelo de nuevo para revisar la versión actual.');
+  const antes=p?JSON.stringify(p):'';
+  if(p)Object.assign(p,{alumnoId,monto,fecha,notas,plan,modificadoPor:currentUser,modificadoEn:new Date().toISOString()});
+  else DB.cuotasGrad.push({id:uid(),alumnoId,monto,fecha,notas,plan,registradoPor:currentUser});
+  renumerarGrad();
+  addLog((p?'Editó':'Registró')+' pago graduación: '+alumnoNombre(alumnoId)+' '+fmt(monto)+(p?' | Antes: '+antes+' | Después: '+JSON.stringify(p):''));
+  editingGradId=null;saveData();closeModal('modal-grad');renderGraduacion();renderResumen();
 }
 
+
 function delGradPago(id) {
+  if(!isDelegate)return;
   if (!confirm('¿Eliminar este pago de graduación?')) return;
   DB.cuotasGrad = (DB.cuotasGrad||[]).filter(p=>p.id!==id);
-  addLog('Eliminó un pago de graduación');
+  renumerarGrad();
+  addLog('Eliminó un pago de graduación #'+id);
   saveData(); renderGraduacion(); renderResumen();
 }
 
@@ -1644,7 +1610,18 @@ function delGradPago(id) {
 //  INIT
 // ═══════════════════════════════════════════════
 populateDelegadoSelect();
-initFirebase();
+if(new URLSearchParams(location.search).get('demo')==='1'){
+  DB=migrateData(JSON.parse(JSON.stringify(defaultData)));
+  DB.pagos=[]; DB.cuotasGrad=[]; DB.alumnos=DB.alumnos.map((a,i)=>({id:a.id,nombre:'Familia de demostración '+(i+1)}));
+  DB.delegados=[{id:1,nombre:'Demostración',pin:'0000'}];
+  DB.saldoInicial=253404;
+  DB.ingresosExtras=[{id:1784638389875,descripcion:'Feria de las pulgas 2026',categoria:'Feria / Bazar',monto:154700,fecha:'2026-05-16'}];
+  DB.gastos=[{id:1784638147815,descripcion:'Aporte CPM barra SIEB',categoria:'Eventos',monto:46450,fecha:'2026-05-17'}];
+  DB.contabilidad=contabilidadConfirmada(DB);
+  document.getElementById('login-screen').insertAdjacentHTML('afterbegin','<p style="padding:12px;background:#fff3cd">Demostración sin conexión a datos reales · PIN 0000</p>');
+  populateDelegadoSelect();
+  document.getElementById('sync-text').textContent='Demostración local';
+}else initFirebase();
 window.addEventListener('online',  () => { document.getElementById('sync-dot').style.background='#4ade80'; document.getElementById('sync-text').textContent='En línea'; });
 window.addEventListener('offline', () => { document.getElementById('sync-dot').style.background='#f87171'; document.getElementById('sync-text').textContent='Sin conexión'; });
 </script>
