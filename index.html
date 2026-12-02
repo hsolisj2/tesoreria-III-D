@@ -692,8 +692,10 @@ async function initFirebase() {
 
 // Convierte arrays a formato JSON string para evitar límites de Firestore
 function flattenDB(data) {
+  // El respaldo se administra de forma atómica, fuera del estado editable.
+  const {respaldoAnterior, ...editable}=data;
   return {
-    ...data,
+    ...editable,
     contabilidad: JSON.stringify(data.contabilidad || {}),
     talonarios: JSON.stringify(data.talonarios || []),
     delegados:      JSON.stringify(data.delegados || []),
@@ -741,6 +743,7 @@ async function saveData() {
   if(new URLSearchParams(location.search).get('demo')==='1')return;
   if (!docRef || !persistedBase || saveBlocked) { setSyncStatus(false); return; }
   savePending = true;
+  setSyncStatus(true);
   clearTimeout(saveTimer);
   if (saveInFlight) return;
   saveTimer = setTimeout(flushData, 500);
@@ -749,13 +752,15 @@ async function flushData() {
   if(saveInFlight || saveBlocked || !savePending)return;
   savePending=false;saveInFlight=true;
   const target=flattenDB(DB),base=persistedBase;
-  const backupRef=docRef.collection('respaldos').doc();
   try {
     await firestore.runTransaction(async tx=>{
       const snap=await tx.get(docRef);
       if(!snap.exists || stableJSON(flattenDB(migrateData(snap.data())))!==base)throw Error('Otros cambios llegaron desde otro dispositivo.');
-      if(!backupDone)tx.set(backupRef,{...snap.data(),respaldoCreadoEn:new Date().toISOString(),motivo:'Antes de cambios de tesorería 2026'});
-      tx.set(docRef,target,{merge:true});
+      // Guardar y respaldar en el documento ya autorizado. No requiere acceso
+      // a una subcolección distinta ni cambios de reglas. Nunca anidar respaldos.
+      const {respaldoAnterior, ...anterior}=snap.data();
+      const respaldo=JSON.stringify({creadoEn:new Date().toISOString(),motivo:'Antes del guardado de tesorería',datos:anterior});
+      tx.set(docRef,{...target,respaldoAnterior:respaldo},{merge:true});
     });
     backupDone=true;persistedBase=stableJSON(target);setSyncStatus(true);
   } catch(e) {
@@ -764,6 +769,7 @@ async function flushData() {
   } finally {
     saveInFlight=false;
     if(!saveBlocked && (savePending || stableJSON(flattenDB(DB))!==persistedBase))saveData();
+    setSyncStatus(!saveBlocked);
   }
 }
 window.addEventListener('beforeunload',e=>{if(savePending||saveInFlight||saveBlocked){e.preventDefault();e.returnValue='Hay cambios sin guardar';}});
@@ -773,8 +779,9 @@ function setSyncStatus(ok) {
   const dot  = document.getElementById('sync-dot');
   const text = document.getElementById('sync-text');
   if (!dot) return;
-  dot.style.background  = ok ? '#4ade80' : '#f87171';
-  text.textContent      = ok ? 'En línea' : 'Error sync';
+  const pendiente=savePending||saveInFlight;
+  dot.style.background = saveBlocked||!ok ? '#f87171' : pendiente?'#fbbf24':'#4ade80';
+  text.textContent = saveBlocked ? 'Cambios sin guardar' : pendiente?'Guardando…':ok?'En línea':'Error de conexión';
 }
 
 function addLog(accion) {
@@ -1622,8 +1629,8 @@ if(new URLSearchParams(location.search).get('demo')==='1'){
   populateDelegadoSelect();
   document.getElementById('sync-text').textContent='Demostración local';
 }else initFirebase();
-window.addEventListener('online',  () => { document.getElementById('sync-dot').style.background='#4ade80'; document.getElementById('sync-text').textContent='En línea'; });
-window.addEventListener('offline', () => { document.getElementById('sync-dot').style.background='#f87171'; document.getElementById('sync-text').textContent='Sin conexión'; });
+window.addEventListener('online',  () => setSyncStatus(!saveBlocked));
+window.addEventListener('offline', () => setSyncStatus(false));
 </script>
 </body>
 </html>

@@ -57,11 +57,21 @@ const unchanged=run('stableJSON(DB)');run('isDelegate=false;saveGradPago();saveT
 console.log('PASS: synthetic fixture regression, four-fund conservation, single CPM deduction, plan persistence, graduation reassignment, partial talonarios, 17-family cap, rendering, public guards.');
 // Optimistic persistence: atomic backup and no overwrite on concurrent edits.
 (async()=>{
- run('isDelegate=true;saveBlocked=false;savePending=true;saveInFlight=false;persistedBase=stableJSON(flattenDB(DB));globalThis.remote=flattenDB(DB);DB.saldoInicialDesc="Cambio probado";docRef={collection:()=>({doc:()=>"backup"})};');
+ run('isDelegate=true;saveBlocked=false;savePending=true;saveInFlight=false;persistedBase=stableJSON(flattenDB(DB));globalThis.remote=flattenDB(DB);DB.saldoInicialDesc="Cambio probado";docRef={};');
  const writes=[];ctx.writes=writes;
  run('firestore={runTransaction:async cb=>cb({get:async()=>({exists:true,data:()=>remote}),set:(...args)=>writes.push(args)})};');
- await run('flushData()');assert.equal(writes.length,2);assert.equal(writes[0][0],'backup');assert.equal(run('saveBlocked'),false);
+ await run('flushData()');assert.equal(writes.length,1);assert.equal(run('saveBlocked'),false);
+ assert.equal(writes[0][0],run('docRef'));
+ const backup=JSON.parse(writes[0][1].respaldoAnterior);
+ assert.equal(backup.datos.saldoInicial,run('remote.saldoInicial'));
+ assert.equal(backup.datos.saldoInicialDesc,run('remote.saldoInicialDesc'));
+ assert.equal(writes[0][1].saldoInicialDesc,'Cambio probado');
+ ctx.saved=writes[0][1];run('remote=saved;DB=migrateData(remote);DB.saldoInicialDesc="Segundo cambio";savePending=true;');writes.length=0;
+ await run('flushData()');assert.equal(writes.length,1);assert.equal(run('saveBlocked'),false);
+ assert.equal(JSON.parse(writes[0][1].respaldoAnterior).datos.saldoInicialDesc,'Cambio probado');
+ assert.equal(Object.hasOwn(JSON.parse(writes[0][1].respaldoAnterior).datos,'respaldoAnterior'),false);
  run('remote={...remote,saldoInicial:999};savePending=true;backupDone=false;');writes.length=0;
  await run('flushData()');assert.equal(writes.length,0);assert.equal(run('saveBlocked'),true);
- console.log('PASS: persistence backs up before first write and rejects conflicting remote changes without writes.');
+ run('setSyncStatus(true)');assert.equal(node('sync-text').textContent,'Cambios sin guardar');
+ console.log('PASS: atomic backup in the authorized document, consecutive saves without recursive backups, conflict rejection, truthful sync status.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
